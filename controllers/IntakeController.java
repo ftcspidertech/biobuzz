@@ -1,102 +1,338 @@
 package org.firstinspires.ftc.teamcode.biobuzz.controllers;
 
+ import com.qualcomm.robotcore.hardware.DistanceSensor;
  import com.qualcomm.robotcore.hardware.HardwareMap;
- import com.qualcomm.robotcore.hardware.DcMotor;
  import com.qualcomm.robotcore.hardware.DcMotorEx;
  import com.qualcomm.robotcore.hardware.Gamepad;
  import org.firstinspires.ftc.robotcore.external.Telemetry;
+ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+
  import com.qualcomm.robotcore.util.ElapsedTime;
 
  public class IntakeController {
 
      private DcMotorEx intakeMotor;
      private Gamepad gamepad;
-     public double regularPower = 1.0;//POSSIBLE CHNAGES
-     public double shootPower = 1.0;
+//     public double regularPower = 1.0;//POSSIBLE CHNAGES
+//     public double shootPower = 1.0;
      private Telemetry telemetry;
      private boolean isRunning = false;
      private boolean isIntakeMode = true;
      private ElapsedTime stallTimer =  new ElapsedTime();
-     public int MIN_VELOCITY = 250; // 250 ticks
-     private final double MIN_WAIT = 1.0; // seconds
+     private final double MIN_WAIT = 0.5; // seconds
      //public double minVel = 0.6;
      //private double velocity,maxVelocity=0,minVelocity=10000;
-     public int releaseTime = 500;
+     public final long RELEASE_TIME = 250; // ms
+     private final long RETRY_TIME = 50; // ms
+     private boolean isVariableSpeed = false;
+     private double speed=700;
+     private final double MAX_VELOCITY = 1400;
+     private final double MIN_VELOCITY = 250; // 250 ticks
+     private final double MIN_SPINDEXER_VELOCITY = 25; // 25 ticks
+     private double preSpeed = 0;
+     private SpinDexerController spinDexerController = null;
+
+     private int stallCount = 0;
+     private boolean isFull = false;
+     private ElapsedTime pushTimer, pushIntervalTimer;
+     private static final double MAX_WINDOW_SECONDS = 4.0;
+     private static final double MAX_INTERVAL_SECONDS = 1.25;
+     private static final int STALL_THRESHOLD = 4;
+     private int numResets = 0;
+     private static final int RESET_THRESHOLD = 3;
+
+//     private NormalizedColorSensor colorSensor;
+     private DistanceSensor distanceSensor;
+     public boolean CollectionMode;
+     private double ballDistance=4, preBallDistance=4; // cm
+//     private boolean ballDetected = false;
+//     private int numBalls = 0;
+     private final double BALL_TRAPPED_DISTANCE = 1.7; // cm
+     private boolean isTrappedCondition;
 
      public IntakeController(HardwareMap hardwareMap, Gamepad pad, Telemetry tmetry){
          intakeMotor = hardwareMap.get(DcMotorEx.class, "intake");
+         distanceSensor = hardwareMap.get(DistanceSensor.class, "entrySensor");
 
          gamepad = pad;
          telemetry = tmetry;
+         CollectionMode = false;
+         pushTimer = new ElapsedTime();
+         pushIntervalTimer = new ElapsedTime();
+     }
+
+     public IntakeController(HardwareMap hardwareMap, Gamepad pad, Telemetry tmetry,
+                             SpinDexerController sController){
+         this(hardwareMap,pad,tmetry);
+         spinDexerController = sController;
      }
 
      public void run(){
-         /*
-         velocity = Math.abs(intakeMotor.getVelocity());
-         if(velocity>maxVelocity){
-             maxVelocity = velocity;//(intakeMotor.getVelocity() + maxVelocity)/2.0;
-         }
-         if(velocity<minVelocity){
-             minVelocity = velocity;
-         }
-         telemetry.addData("Velocity","Min = %f, Max = %f, Current=%f", minVelocity, maxVelocity, velocity);
-         */
+         updateSpeed();
          if (gamepad.startWasPressed()) {
+             CollectionMode = true;
+             isFull = false;
+             numResets = 0;
              if(!isRunning){
-                 setPower(regularPower);
+                setSpeed(speed);
              }else{
-                 if(isIntakeMode){ // intakeMotor.getPower()<0
+                 if(isIntakeMode){
                      stop();
+                     CollectionMode = false;
                  }else{
                      stop();
-                     setPower(regularPower);
+                     setSpeed(speed);
                  }
              }
              isIntakeMode = true;
          }else if(gamepad.backWasPressed()){
+             CollectionMode = true;
+             isFull = false;
              if(!isRunning){
-                 setPower(-regularPower);
+                 setSpeed(-speed);
              }else{
-                 if(isIntakeMode){ // intakeMotor.getPower()>0
+                 if(isIntakeMode){
                      stop();
-                     setPower(-regularPower);
+                     setSpeed(-speed);
                  }else{
                      stop();
+                     CollectionMode = false;
                  }
              }
              isIntakeMode = false;
          }
-
-         // Start the motor for shooting (if stalled before).
-         restartIfStalled(gamepad.y);
-         //*
-         if(gamepad.y){
-             setShootPower();
-         }else{
-             if(intakeMotor.getPower()!=0 && intakeMotor.getPower()!=regularPower){
-                 resetPower();
+         else {
+             if(CollectionMode){
+                 if(!isRunning){
+                     if(isIntakeMode) {
+                         setSpeed(speed);
+                     }else{
+                         setSpeed(-speed);
+                     }
+                 }
+                 spinDexerController.setDefaultPower();
+             }else{
+                 if(isRunning) {
+                     stop();
+                 }
+                 return;
              }
-         }//*/
+         }
 
-         // Check if the motor stalled for multiple balls.
-         //stopIfStalled();
-         releaseBallIfStalled();
+
+         // Check trapped cases, when intake/spin indexer motor may stall.
+         ballDistance = distanceSensor.getDistance(DistanceUnit.CM);
+//         if(ballDistance>=3.5){
+//             ballDetected = false;
+//         }
+         checkTrapCases();
+//         countBallsInSpinDexer();
+//         preBallDistance = ballDistance;
+
+//         telemetry.addData("Ball Distance = ", ballDistance);
+//         telemetry.addData("Stalls: ", "stall count=%d Num of resets=%d", stallCount, numResets);
+//         telemetry.addData("isFull: ", isFull);
+
+         if(isFull ){// || numResets>=RESET_THRESHOLD
+//             spinDexerController.stop();
+             releaseBall(RELEASE_TIME,MAX_VELOCITY);
+             stop();
+             CollectionMode = false;
+         }
+
+     }
+
+     private boolean releaseTrappedBallInSpinDexer(){
+         if(ballDistance>BALL_TRAPPED_DISTANCE){
+             return false;
+         }
+
+         reverseAndForward();
+         countStalls();
+
+         return true;
+     }
+
+     private void reverseAndForward(){
+         double spd = speed; // MAX_VELOCITY
+         setSpeed(-spd);
+         spinDexerController.reverseDirection();
+         waitms((int)(0.5*RELEASE_TIME));
+         spinDexerController.reverseDirection();
+         waitms((int)(0.5*RELEASE_TIME));
+         start();
+     }
+
+//     private void countBallsInSpinDexer(){
+//         if(isTrappedCondition) {
+//             removeBall();
+//         }else{
+//             addBall();
+//         }
+//     }
+
+//     private void removeBall(){
+//         if(ballDetected && preSpeed<0){
+//             numBalls--;
+//             if(numBalls<0){
+//                 numBalls = 0;
+//             }
+//             ballDetected = false;
+//         }
+//     }
+//     private void addBall(){
+//         if(ballDistance<=2.15){ // cm
+//             if(!ballDetected && preSpeed>0){
+//                 ballDetected = true;
+//                 numBalls++;
+//             }
+//         }
+//     }
+     public void checkTrapCases(){
+         isTrappedCondition = false;
+
+         if(releaseTrappedBallInSpinDexer()){
+             isTrappedCondition = true;
+             return;
+         }
+
+         if (stallTimer.seconds()<MIN_WAIT){
+             return;
+         }
+        double spinDexerVelocity = Math.abs(spinDexerController.getVelocity());
+        double intakeVelocity = Math.abs(((DcMotorEx)intakeMotor).getVelocity());
+
+        if (spinDexerVelocity<MIN_SPINDEXER_VELOCITY && intakeVelocity<MIN_VELOCITY){
+            // Both motors stalled - ball stuck in spin indexer.
+            //releaseBall(RELEASE_TIME, MAX_VELOCITY);
+            reverseAndForward();
+            isTrappedCondition = true;
+            countStalls();
+        }else if(spinDexerVelocity<MIN_SPINDEXER_VELOCITY && intakeVelocity>MIN_VELOCITY){
+            // Spin indexer stalled when a ball either hits the spin indexer's wall or pushes an
+            // existing ball in a slot.
+            releaseBall(RETRY_TIME, speed);
+            isTrappedCondition = true;
+            countStalls();
+        }else if(spinDexerVelocity>MIN_SPINDEXER_VELOCITY && intakeVelocity<MIN_VELOCITY) {
+            // Intake motor stalled since a ball is trapped in the ramp.
+            releaseBall(RELEASE_TIME, MAX_VELOCITY);
+        }// else if(spinDexerVelocity>MIN_SPINDEXER_VELOCITY && intakeVelocity>MIN_VELOCITY){}
+     }
+
+/*
+     public void countStalls(){
+         isFull = false;
+         if(pushTimer.seconds()>4 || pushIntervalTimer.seconds()>1.25){
+             stallCount = 0;
+         }
+         if(stallCount==0){
+             pushTimer.reset();
+         }
+         stallCount++;
+         pushIntervalTimer.reset();
+         if(stallCount>=4) {
+             isFull = true;
+             stallCount = 0;
+         }
+     }
+*/
+
+     public void countStalls() {
+         boolean isWindowExpired = pushTimer.seconds() > MAX_WINDOW_SECONDS;
+         boolean isIntervalExpired = pushIntervalTimer.seconds() > MAX_INTERVAL_SECONDS;
+
+         if (stallCount == 0 || isWindowExpired || isIntervalExpired) {
+             stallCount = 1;
+             pushTimer.reset();
+             numResets++;
+         } else {
+             stallCount++;
+         }
+
+         pushIntervalTimer.reset();
+         isFull = (stallCount >= STALL_THRESHOLD);
+
+         if (isFull) {
+             stallCount = 0;
+         }
+     }
+
+
+//     public boolean stopAndRunIfSpinDexerStalled(long reverseTime, long stopTime){
+//         boolean flag = false;
+//         if(spinDexerController==null){
+//             return flag;
+//         }
+//         if(stallTimer.seconds()>MIN_WAIT &&
+//                 Math.abs(spinDexerController.getVelocity())<50 &&
+//                 Math.abs(((DcMotorEx)intakeMotor).getVelocity())<MIN_VELOCITY){
+//             //if(isSpinDexerFull()){
+//             //    stopIfStalled(250);
+//             //}else{
+//                 stopIfStalled(reverseTime);
+//                 waitms(stopTime);
+//                 start();
+//             //}
+//             flag = true;
+//         }
+//         return flag;
+//     }
+     public void setIsVariableSpeed(boolean value){
+         isVariableSpeed = value;
+     }
+
+     public void updateSpeed(){
+         if(!isVariableSpeed){
+             return;
+         }
+         double step = 50; // ticks
+         if (gamepad.aWasPressed()) {
+             speed += step;
+             speed = Math.min(speed, MAX_VELOCITY);
+         }else if(gamepad.bWasPressed()){
+             speed -= step;
+             speed = Math.max(speed, MIN_VELOCITY);
+         }
+//         telemetry.addData("speed=",speed);
+     }
+
+     private void setSpeed(double velocity){
+         if(velocity==preSpeed){
+             return;
+         }
+
+         ((DcMotorEx)intakeMotor).setVelocity(velocity);
+//         telemetry.addData("velocity=",velocity);
+         //telemetry.update();
+
+         preSpeed = velocity;
+
+         if(!isRunning) {
+             isRunning = true;
+         }
+         stallTimer.reset();
      }
 
      private void setPower(double power){
          if(power==intakeMotor.getPower()){
              return;
          }
+
          intakeMotor.setPower(power);
+
          isRunning = true;
          stallTimer.reset();
      }
 
      public void start(){
          if(isIntakeMode){
-             setPower(regularPower);
+//             setPower(regularPower);
+             setSpeed(speed);
          }else{
-             setPower(-regularPower);
+//             setPower(-regularPower);
+             setSpeed(-speed);
+
          }
      }
 
@@ -105,70 +341,91 @@ package org.firstinspires.ftc.teamcode.biobuzz.controllers;
          isRunning = false;
      }
 
-     public void releaseBallIfStop(){
-         if(intakeMotor.getPower()==0){
-             releaseBall(releaseTime);
-         }
-     }
+//     public void releaseBallIfStop(){
+//         if(intakeMotor.getPower()==0){
+//             releaseBall(RELEASE_TIME);
+//         }
+//     }
 
-     public void stopIfStalled(){
-         if(stallTimer.seconds()>MIN_WAIT && intakeMotor.getPower()!=0 &&
-            Math.abs(intakeMotor.getVelocity())<MIN_VELOCITY){
-             // First, set opposite motion to release the pressure on the exit door.
-             if(isIntakeMode){
-                 setPower(-regularPower);
-                 try{
-                     Thread.sleep(100);
-                 }catch(InterruptedException e){
-                     telemetry.addData("Error: ", e.getMessage());
-                 }
-             }
-             // Next, stop the motion.
-             stop();
-         }
-     }
+//     public void stopIfStalled(long waitTime){
+//         if(stallTimer.seconds()>MIN_WAIT && intakeMotor.getPower()!=0 &&
+//            Math.abs(intakeMotor.getVelocity())<MIN_VELOCITY){
+//             // First, set opposite motion to release the pressure on the exit door.
+//             if(isIntakeMode){
+//                 //setPower(-regularPower);
+//                 stop();
+//                 setSpeed(-MAX_VELOCITY);
+//                 try{
+//                     Thread.sleep(waitTime);
+//                 }catch(InterruptedException e){
+//                     telemetry.addData("Error: ", e.getMessage());
+//                 }
+//             }
+//             // Next, stop the motion.
+//             stop();
+//         }
+//     }
 
-     public void releaseBallIfStalled(){
-         if(stallTimer.seconds()>MIN_WAIT && intakeMotor.getPower()!=0 &&
-            Math.abs(intakeMotor.getVelocity())<MIN_VELOCITY){
+//     public void releaseBallIfStalled(){
+//         if(stallTimer.seconds()>MIN_WAIT && intakeMotor.getPower()!=0 &&
+//            Math.abs(intakeMotor.getVelocity())<MIN_VELOCITY){
+//
+//                stop();
+//                releaseBall(RELEASE_TIME);
+//
+//         }
+//     }
 
-                stop();
-                releaseBall(releaseTime);
+//     private void releaseBall(long waitTime){
+//         // Run the motor to reverse direction
+//         setSpeed(-MAX_VELOCITY);
+//         // Wait enough to release one ball
+//         waitms(waitTime);
+//
+//         // Reset the motor to its regular motion direction.
+//         setSpeed(speed);
+//     }
 
-         }
-     }
-
-     private void releaseBall(int waitTime){
+     private void releaseBall(long waitTime, double reverseSpeed){
          // Run the motor to reverse direction
-         setPower(-regularPower);
+         setSpeed(-Math.abs(reverseSpeed));
+
          // Wait enough to release one ball
+         waitms(waitTime);
+
+         // Set regular forward speed.
+         setSpeed(speed);
+     }
+
+//     public void restartIfStalled(boolean youCanRestart){
+//         if(youCanRestart && intakeMotor.getPower()==0){
+//             start();
+//         }
+//     }
+
+//     public void setShootPower(){
+//         setPower(shootPower);
+//     }
+
+//     public void setShootPower(boolean youCanChange){
+//         if(youCanChange){
+//             setPower(shootPower);
+//         }
+//     }
+
+//     public void resetSpeed(){
+//         resetPower();
+//     }
+
+//     public void resetPower(){
+//         start();
+//     }
+
+     private void waitms(long waitTime){
          try{
              Thread.sleep(waitTime);
          }catch(InterruptedException e){
              telemetry.addData("Error: ", e.getMessage());
          }
-         // Reset the motor to its regular motion direction.
-         setPower(regularPower);
      }
-
-     public void restartIfStalled(boolean youCanRestart){
-         if(youCanRestart && intakeMotor.getPower()==0){
-             start();
-         }
-     }
-
-     public void setShootPower(){
-         setPower(shootPower);
-     }
-
-     public void setShootPower(boolean youCanChange){
-         if(youCanChange){
-             setPower(shootPower);
-         }
-     }
-
-     public void resetPower(){
-         start();
-     }
-
  }
