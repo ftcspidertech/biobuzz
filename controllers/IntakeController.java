@@ -39,7 +39,7 @@ package org.firstinspires.ftc.teamcode.biobuzz.controllers;
      private static final double MAX_INTERVAL_SECONDS = 1.25;
      private static final int STALL_THRESHOLD = 4;
      private int numResets = 0;
-     private static final int RESET_THRESHOLD = 3;
+     private static final int RESET_THRESHOLD = 2;
 
 //     private NormalizedColorSensor colorSensor;
      private DistanceSensor distanceSensor;
@@ -133,7 +133,7 @@ package org.firstinspires.ftc.teamcode.biobuzz.controllers;
 //         telemetry.addData("Stalls: ", "stall count=%d Num of resets=%d", stallCount, numResets);
 //         telemetry.addData("isFull: ", isFull);
 
-         if(isFull ){// || numResets>=RESET_THRESHOLD
+         if(isFull){// || numResets>=RESET_THRESHOLD
 //             spinDexerController.stop();
              releaseBall(RELEASE_TIME,MAX_VELOCITY);
              stop();
