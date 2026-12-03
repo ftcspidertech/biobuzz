@@ -4,6 +4,7 @@ import com.arcrobotics.ftclib.controller.PIDController;
 import com.arcrobotics.ftclib.geometry.Pose2d;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
@@ -186,11 +187,15 @@ public class MecanumRobotController {
     public void slideLeft(double speed, double runTime, TimeUnit unit){
         timer.reset();
         slideLeft(speed);
-        if(unit==TimeUnit.MILLISECONDS){
-            runTime = runTime/1000.0;
+        if(unit==TimeUnit.SECONDS){
+            runTime = runTime*1000.0;
         }
-        loopExit = false;
-        while(!loopExit && timer.seconds()<runTime);
+//        loopExit = false;
+        try{
+            Thread.sleep((long)(runTime));
+        } catch (InterruptedException e) {
+            telemetry.addLine(e.getMessage());
+        }
         stop();
     }
 
@@ -890,5 +895,14 @@ public class MecanumRobotController {
 
     public double[] getRobotPose(){
         return new double[]{robotX, robotY, robotTheta};
+    }
+
+    public double getAverageVelocity(){
+        return (getVelocity(frontLeftMotor) + getVelocity(frontRightMotor) +
+                getVelocity(backLeftMotor) + getVelocity(backRightMotor))/4.0;
+    }
+
+    private double getVelocity(DcMotor motor){
+        return ((DcMotorEx)frontLeftMotor).getVelocity();
     }
 }
