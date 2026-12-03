@@ -17,6 +17,7 @@ public class TestIntakeMotor extends OpMode {
     @Override
     public void init() {
         controller = new IntakeController(hardwareMap, gamepad1, telemetry);
+        controller.setIsVariableSpeed(true);
     }
 
     @Override
