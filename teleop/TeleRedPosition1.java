@@ -8,7 +8,7 @@ import org.firstinspires.ftc.teamcode.biobuzz.controllers.PollenFlyWheelControll
 import org.firstinspires.ftc.teamcode.biobuzz.controllers.SpinDexerController;
 import org.firstinspires.ftc.teamcode.biobuzz.navigation.TeleMecanumRobotController;
 
-@TeleOp(name = "Red Position 1")
+@TeleOp(name = "Tele Red Position 1")
 public class TeleRedPosition1 extends OpMode{
      private TeleMecanumRobotController teleRobotController = null;
     private IntakeController intakeController = null;
@@ -26,7 +26,7 @@ public class TeleRedPosition1 extends OpMode{
         //intakeController.setIsVariableSpeed(true);
 
         pollenFlyWheelController = new PollenFlyWheelController(hardwareMap, gamepad1, telemetry);
-        //pollenFlyWheelController.setIsVariablePower(true);
+        pollenFlyWheelController.setIsVariablePower(true);
      }
  
      @Override
