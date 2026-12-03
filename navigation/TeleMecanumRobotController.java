@@ -5,76 +5,47 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Gamepad;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.teamcode.biobuzz.navigation.MecanumRobotController;
 
 public class TeleMecanumRobotController {
     public double kMove = 0.25;
     public double kTurn = 0.125;
-    private double rate = 0.01;
-    private boolean leftTriggerPressed = false;
-    private boolean rightTriggerPressed = false;
-    
-    private MecanumRobotController robot;
-    private Gamepad gamepad;
-    private Telemetry telemetry;
-    
+    private final MecanumRobotController robot;
+    private final Gamepad gamePad;
+    private final Telemetry telemetry;
+
     public TeleMecanumRobotController(HardwareMap hardwareMap, Gamepad pad, Telemetry tmetry) {
-        
+
         robot = new MecanumRobotController(hardwareMap,tmetry,1.0,1.0);
-        gamepad = pad;
-        
+        gamePad = pad;
+
         telemetry = tmetry;
     }
-    
+
     public void run(){
         // Update max speeds
-        //*
-        if(gamepad.right_trigger==1.0 && !rightTriggerPressed){
-            rightTriggerPressed = true;
-            kMove = Math.min(1,kMove+rate);
-            kTurn = Math.min(1,kTurn+rate);
-            telemetry.addData("Navigation","kMove=%f, kTurn=%f",kMove,kTurn);
-        }else{
-            rightTriggerPressed = false;
+        double rate = 0.01;
+        if(gamePad.dpadUpWasPressed()){
+            kMove = Math.min(1,kMove+ rate);
+        }else if(gamePad.dpadDownWasPressed()){
+            kMove = Math.max(0.1,kMove- rate);
+        }else if(gamePad.dpadRightWasPressed()){
+            kTurn = Math.min(1,kTurn+ rate);
+        }else if(gamePad.dpadLeftWasPressed()){
+            kTurn = Math.max(0.1,kTurn- rate);
         }
-
-        if(gamepad.left_trigger==1.0 && !leftTriggerPressed){
-            leftTriggerPressed = true;
-            kMove = Math.max(0.1,kMove-rate);
-            kTurn = Math.max(0.1,kTurn-rate);
-            telemetry.addData("Navigation","kMove=%f, kTurn=%f",kMove,kTurn);
-        }else{
-            leftTriggerPressed = false;
-        }//*/
+//        telemetry.addData("Navigation","kMove=%f, kTurn=%f",kMove,kTurn);
 
         // Control robot with joystick.
-        float y = -gamepad.left_stick_y;
-        float x = gamepad.left_stick_x;
-        float rx = gamepad.right_stick_x;
-        if (y!=0 || x!=0 || rx!=0){
-            robot.splitStickArcadeDrive(y*kMove,x*kMove,rx*kTurn);            
-            return;
-        }
-        
-        // Control robot with arrow keys.
-        if(gamepad.dpad_left){
-            robot.turnLeft(kTurn);
-        }else if(gamepad.dpad_right){
-            robot.turnRight(kTurn);
-        }else if(gamepad.dpad_up){
-            robot.goForward(kMove);
-        }else if(gamepad.dpad_down){
-            robot.goBackward(kMove);
-        }else{
-            robot.stop();
-        }
-        
+        float y = -gamePad.left_stick_y;
+        float x = gamePad.left_stick_x;
+        float rx = gamePad.right_stick_x;
+        robot.splitStickArcadeDrive(y*kMove,x*kMove,rx*kTurn);
     }
-    
+
     public MecanumRobotController getRobotController(){
         return robot;
     }
-    
+
     public void goForward(double speed, double distanceInInch){
         robot.goForward(speed,distanceInInch);
     }
