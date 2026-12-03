@@ -35,7 +35,7 @@ public class PollenFlyWheelController {
         gamePad = pad;
         telemetry = tmetry;
 
-        velocity = DEFAULT_VELOCITY;
+        velocity = MAX_VELOCITY;//DEFAULT_VELOCITY;
     }
 
     public void setIsVariablePower(boolean value){
@@ -46,12 +46,13 @@ public class PollenFlyWheelController {
         updateVelocity();
         if(gamePad.rightBumperWasPressed() || gamePad.rightTriggerWasPressed()){
             if(flyWheelStarted){
-                setVelocity(0);
-            }else{
-                setVelocity(velocity);
+                velocity = 0;
             }
         }
-//        telemetry.addData("Pollen fly wheel velocity: ", "%.0f ticks/sec", velocity);
+        setVelocity(velocity);
+        if(flyWheelStarted) {
+            telemetry.addData("Pollen fly wheel velocity: ", "%.0f ticks/sec", velocity);
+        }
     }
 
     private void updateVelocity(){
@@ -73,7 +74,7 @@ public class PollenFlyWheelController {
         if(vel==preVelocity){
             return;
         }
-        ((DcMotorEx) flyWheel).setVelocity(2*vel);
+        ((DcMotorEx) flyWheel).setVelocity(vel);
         ((DcMotorEx) kickerWheel).setVelocity(vel);
         flyWheelStarted = Math.abs(vel)>0;
         preVelocity = vel;
@@ -81,6 +82,10 @@ public class PollenFlyWheelController {
 
     public void start(){
         setVelocity(DEFAULT_VELOCITY);
+    }
+
+    public void start(double vel){
+        setVelocity(vel);
     }
 
     public void stop(){
