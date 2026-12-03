@@ -26,6 +26,8 @@ public class TestBioBuzz extends OpMode{
      private TeleMecanumRobotController teleRobot = null;
      private DrivetrainKinematics kinematics = null;
      private Pose2d robotPose = null;
+     DcMotor pollenShooter = null;
+     DcMotor nectarShooter = null;
 
     @Override
     public void init() {
@@ -33,30 +35,41 @@ public class TestBioBuzz extends OpMode{
      }
  
      private void initControllers(){
-         robotController = new MecanumRobotController(hardwareMap,telemetry);
-         robotController.tickTolerance = 0;
-         teleRobot = new TeleMecanumRobotController(hardwareMap,gamepad1,telemetry);
+         //robotController = new MecanumRobotController(hardwareMap,telemetry);
+         //robotController.tickTolerance = 0;
+         //teleRobot = new TeleMecanumRobotController(hardwareMap,gamepad1,telemetry);
 //         kinematics = new DrivetrainKinematics(robotController.frontLeftMotor, robotController.frontRightMotor,
 //                 robotController.backLeftMotor, robotController.backRightMotor, robotController.imu, DistanceUnit.INCH);
 
-//         intakeMotor = hardwareMap.get(DcMotor.class, "intake");
-//         // Set direction
-//         DcMotor.Direction reverseDirection = DcMotorSimple.Direction.REVERSE;
-//         DcMotor.Direction forwardDirection = DcMotorSimple.Direction.FORWARD;
-//         intakeMotor.setDirection(reverseDirection);
+         pollenShooter = hardwareMap.get(DcMotor.class, "pollenShooter");
+         // Set direction
+         DcMotor.Direction reverseDirection = DcMotorSimple.Direction.REVERSE;
+         DcMotor.Direction forwardDirection = DcMotorSimple.Direction.FORWARD;
+//         pollenShooter.setDirection(forwardDirection);
+         pollenShooter.setDirection(forwardDirection);
+
+         nectarShooter = hardwareMap.get(DcMotor.class, "nectarShooter");
+         // Set direction
+         nectarShooter.setDirection(forwardDirection);
+//         nectarShooter.setDirection(reverseDirection);
+
+
 //
 //         // Run mode encoder settings.
 //         intakeMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 //
-//         // Stop mode break settings.
-//         DcMotor.ZeroPowerBehavior stopMode = DcMotor.ZeroPowerBehavior.BRAKE;
-//         intakeMotor.setZeroPowerBehavior(stopMode);
+         // Stop mode break settings.
+         DcMotor.ZeroPowerBehavior stopMode = DcMotor.ZeroPowerBehavior.BRAKE;
+         pollenShooter.setZeroPowerBehavior(stopMode);
+         nectarShooter.setZeroPowerBehavior(stopMode);
 
      }
      @Override
      public void loop() {
          telemetry.addData("Running ", "test loop");
-         testLoop();
+         pollenShooter.setPower(1.0);
+         nectarShooter.setPower(1.0);
+//         testLoop();
 /*
          teleRobot.run();
 
@@ -73,8 +86,10 @@ public class TestBioBuzz extends OpMode{
      @Override
      public void stop() {
 //         robotController.stop();
-         teleRobot.stop();
+         //teleRobot.stop();
 //         intakeMotor.setPower(0);
+         pollenShooter.setPower(0.0);
+         nectarShooter.setPower(0.0);
      }
      
      private void wait(int ms){
@@ -178,16 +193,17 @@ public class TestBioBuzz extends OpMode{
 
 //             robotController.gotoTarget(10, 45, 0.1, 0.1);
 //
-             robotController.goToTarget(10, 30, 0, 0.25, 0.1);
+//             robotController.goToTarget(10, 40, 0, 0.25, 0.1);
 
 //             robotController.goToTarget(-24, 5, -90, 0.5, 0.08);
 
-//             robotController.gotoTarget(12, 90, 0.1);
+             robotController.goToTarget(10, 40, 0.3);
 
-//             robotController.slideAndGo(10, 45, 0.1);
+//             robotController.slideAndGo(10, 40, 0.15);
 
-//             robotController.slideAndGo(10, -135, 0.3);
-
+//             robotController.goAndSlide(10, 40, 0.15);
+//             robotController.goToY(40,0.25);
+//             robotController.goToX(10,0.75);
 
              testComplete = true;
          }else{
