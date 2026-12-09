@@ -14,8 +14,8 @@ import org.firstinspires.ftc.teamcode.biobuzz.navigation.DrivetrainKinematics;
 import org.firstinspires.ftc.teamcode.biobuzz.navigation.MecanumRobotController;
 import org.firstinspires.ftc.teamcode.biobuzz.navigation.TeleMecanumRobotController;
 
-@Autonomous(name = "BioBuzz Autonomous Robot")
-//@TeleOp(name = "BioBuzz Tele Robot")
+//@Autonomous(name = "BioBuzz Autonomous Robot")
+@TeleOp(name = "BioBuzz Tele Robot")
 public class TestBioBuzz extends OpMode{
      private MecanumRobotController robotController = null;
      private ElapsedTime autoLauncherTimer = new ElapsedTime();
@@ -46,11 +46,11 @@ public class TestBioBuzz extends OpMode{
          DcMotor.Direction reverseDirection = DcMotorSimple.Direction.REVERSE;
          DcMotor.Direction forwardDirection = DcMotorSimple.Direction.FORWARD;
 //         pollenShooter.setDirection(forwardDirection);
-         pollenShooter.setDirection(forwardDirection);
+         pollenShooter.setDirection(DcMotorSimple.Direction.REVERSE);
 
          nectarShooter = hardwareMap.get(DcMotor.class, "nectarShooter");
          // Set direction
-         nectarShooter.setDirection(forwardDirection);
+         nectarShooter.setDirection(DcMotorSimple.Direction.FORWARD);
 //         nectarShooter.setDirection(reverseDirection);
 
 
