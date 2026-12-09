@@ -14,6 +14,7 @@ public class MovingAverage {
         this.buffer = new double[n];
         this.count = 0;
         this.isFull = false;
+        initialize();
     }
 
     public double next(double value) {
@@ -44,6 +45,18 @@ public class MovingAverage {
 
     public boolean isFull() {
         return isFull;
+    }
+
+    public void reset(){
+        count = 0;
+        isFull = false;
+        initialize();
+    }
+
+    private void initialize(){
+        for (int i = 0; i < n; i++) {
+            buffer[i] = 0;
+        }
     }
 }
 
