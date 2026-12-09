@@ -7,8 +7,8 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 public class TeleMecanumRobotController {
-    public double kMove = 0.25;
-    public double kTurn = 0.125;
+    public double kMove = 0.35;
+    public double kTurn = 0.30;
     private final MecanumRobotController robot;
     private final Gamepad gamePad;
     private final Telemetry telemetry;
