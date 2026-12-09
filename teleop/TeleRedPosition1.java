@@ -24,9 +24,10 @@ public class TeleRedPosition1 extends OpMode{
 
         intakeController = new IntakeController(hardwareMap, gamepad1, telemetry, spinDexerController);
         //intakeController.setIsVariableSpeed(true);
+        intakeController.collectionMode = true;
 
-        pollenFlyWheelController = new PollenFlyWheelController(hardwareMap, gamepad1, telemetry);
-        pollenFlyWheelController.setIsVariablePower(true);
+        pollenFlyWheelController = new PollenFlyWheelController(hardwareMap, gamepad1, intakeController,
+                telemetry);
      }
  
      @Override
