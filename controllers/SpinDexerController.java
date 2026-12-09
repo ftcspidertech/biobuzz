@@ -33,6 +33,7 @@ public class SpinDexerController {
     public void run(){
         updatePower();
         setPower(power);
+        telemetry.addData("Spindexer:", "power=%1.2f, speed=%.0f ticks/sec", power, getVelocity());
     }
 
     public double getVelocity(){
@@ -64,7 +65,6 @@ public class SpinDexerController {
     public void setPower(double value){
         power = value;
         spinDexer.setPower(power);
-//      telemetry.addData("Spindexer:", "power=%1.2f, speed=%.0f ticks/sec", power, getVelocity());
     }
 
     public void reverseDirection(){
