@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.biobuzz.controllers;
 
+ import com.qualcomm.robotcore.hardware.DcMotorSimple;
  import com.qualcomm.robotcore.hardware.DistanceSensor;
  import com.qualcomm.robotcore.hardware.HardwareMap;
  import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -22,43 +23,51 @@ package org.firstinspires.ftc.teamcode.biobuzz.controllers;
      private final double MIN_WAIT = 0.5; // seconds
      //public double minVel = 0.6;
      //private double velocity,maxVelocity=0,minVelocity=10000;
-     public final long RELEASE_TIME = 250; // ms
+     public final long RELEASE_TIME = 0; // ms
      private final long RETRY_TIME = 50; // ms
      private boolean isVariableSpeed = false;
-     private double speed=700;
+     private double speed;
+     private static final double DEFAULT_SPEED = 700;
      private final double MAX_VELOCITY = 1400;
      private final double MIN_VELOCITY = 250; // 250 ticks
      private final double MIN_SPINDEXER_VELOCITY = 25; // 25 ticks
-     private double preSpeed = 0;
+     private double preVelocity = 0;
      private SpinDexerController spinDexerController = null;
 
      private int stallCount = 0;
      private boolean isFull = false;
      private ElapsedTime pushTimer, pushIntervalTimer;
-     private static final double MAX_WINDOW_SECONDS = 4.0;
-     private static final double MAX_INTERVAL_SECONDS = 1.25;
-     private static final int STALL_THRESHOLD = 4;
+     private static final double MAX_WINDOW_SECONDS = 4;
+     private static final double MAX_INTERVAL_SECONDS = 0.75;
+     private static final int STALL_THRESHOLD = 3;
      private int numResets = 0;
      private static final int RESET_THRESHOLD = 2;
 
 //     private NormalizedColorSensor colorSensor;
      private DistanceSensor distanceSensor;
-     public boolean CollectionMode;
+     public boolean collectionMode;
      private double ballDistance=4, preBallDistance=4; // cm
 //     private boolean ballDetected = false;
 //     private int numBalls = 0;
      private final double BALL_TRAPPED_DISTANCE = 1.7; // cm
      private boolean isTrappedCondition;
+     //private ControlMode controlMode = ControlMode.Init;
+     public boolean mixedMode = false;
+     public boolean stoppedForStall = false;
 
      public IntakeController(HardwareMap hardwareMap, Gamepad pad, Telemetry tmetry){
          intakeMotor = hardwareMap.get(DcMotorEx.class, "intake");
-         distanceSensor = hardwareMap.get(DistanceSensor.class, "entrySensor");
+         intakeMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+
+         //distanceSensor = hardwareMap.get(DistanceSensor.class, "entrySensor");
 
          gamepad = pad;
          telemetry = tmetry;
-         CollectionMode = false;
+         collectionMode = false;
          pushTimer = new ElapsedTime();
          pushIntervalTimer = new ElapsedTime();
+
+         speed = DEFAULT_SPEED;
      }
 
      public IntakeController(HardwareMap hardwareMap, Gamepad pad, Telemetry tmetry,
@@ -70,39 +79,46 @@ package org.firstinspires.ftc.teamcode.biobuzz.controllers;
      public void run(){
          updateSpeed();
          if (gamepad.startWasPressed()) {
-             CollectionMode = true;
+             collectionMode = true;
+             mixedMode = false;
+             stoppedForStall = false;
              isFull = false;
              numResets = 0;
+             stallCount = 0;
              if(!isRunning){
-                setSpeed(speed);
+                setSpeed(speed); // forward direction
              }else{
-                 if(isIntakeMode){
+                 if(isIntakeMode){ // forward direction
                      stop();
-                     CollectionMode = false;
-                 }else{
+                     collectionMode = false;
+                 }else{ // reverse direction
                      stop();
-                     setSpeed(speed);
+                     setSpeed(speed); // Set forward direction
                  }
              }
              isIntakeMode = true;
          }else if(gamepad.backWasPressed()){
-             CollectionMode = true;
+             collectionMode = true;
+             mixedMode = false;
+             stoppedForStall = false;
              isFull = false;
+             numResets = 0;
+             stallCount = 0;
              if(!isRunning){
-                 setSpeed(-speed);
+                 setSpeed(-speed); // reverse direction
              }else{
-                 if(isIntakeMode){
+                 if(isIntakeMode){ // forward direction
                      stop();
-                     setSpeed(-speed);
+                     setSpeed(-speed); // reverse direction
                  }else{
                      stop();
-                     CollectionMode = false;
+                     collectionMode = false;
                  }
              }
              isIntakeMode = false;
          }
          else {
-             if(CollectionMode){
+             if(collectionMode){
                  if(!isRunning){
                      if(isIntakeMode) {
                          setSpeed(speed);
@@ -113,31 +129,49 @@ package org.firstinspires.ftc.teamcode.biobuzz.controllers;
                  spinDexerController.setDefaultPower();
              }else{
                  if(isRunning) {
-                     stop();
+                     if(mixedMode){
+                         setSpeed(speed);
+                         spinDexerController.setDefaultPower();
+                     }else{
+                         stop();
+                         return;
+                     }
+                 }else{
+                     if(mixedMode){
+                         setSpeed(speed);
+                         spinDexerController.setDefaultPower();
+                     }else{
+                         return;
+                     }
                  }
-                 return;
              }
          }
 
-
          // Check trapped cases, when intake/spin indexer motor may stall.
-         ballDistance = distanceSensor.getDistance(DistanceUnit.CM);
+         //ballDistance = distanceSensor.getDistance(DistanceUnit.CM);
 //         if(ballDistance>=3.5){
 //             ballDetected = false;
 //         }
          checkTrapCases();
+
 //         countBallsInSpinDexer();
 //         preBallDistance = ballDistance;
 
+         telemetry.addData("velocity=","%.0f ticks/sec", ((DcMotorEx)intakeMotor).getVelocity());
 //         telemetry.addData("Ball Distance = ", ballDistance);
 //         telemetry.addData("Stalls: ", "stall count=%d Num of resets=%d", stallCount, numResets);
 //         telemetry.addData("isFull: ", isFull);
 
          if(isFull){// || numResets>=RESET_THRESHOLD
-//             spinDexerController.stop();
-             releaseBall(RELEASE_TIME,MAX_VELOCITY);
+//             spinDexerController.stop(); // Use magnetic limit switch to stop at a pole.
+             releaseBall(RETRY_TIME,speed);
              stop();
-             CollectionMode = false;
+             collectionMode = false;
+             mixedMode = false;
+             isFull = false;
+             stallCount = 0;
+             numResets = 0;
+             stoppedForStall = true;
          }
 
      }
@@ -172,7 +206,7 @@ package org.firstinspires.ftc.teamcode.biobuzz.controllers;
 //     }
 
 //     private void removeBall(){
-//         if(ballDetected && preSpeed<0){
+//         if(ballDetected && preVelocity<0){
 //             numBalls--;
 //             if(numBalls<0){
 //                 numBalls = 0;
@@ -182,7 +216,7 @@ package org.firstinspires.ftc.teamcode.biobuzz.controllers;
 //     }
 //     private void addBall(){
 //         if(ballDistance<=2.15){ // cm
-//             if(!ballDetected && preSpeed>0){
+//             if(!ballDetected && preVelocity>0){
 //                 ballDetected = true;
 //                 numBalls++;
 //             }
@@ -191,10 +225,10 @@ package org.firstinspires.ftc.teamcode.biobuzz.controllers;
      public void checkTrapCases(){
          isTrappedCondition = false;
 
-         if(releaseTrappedBallInSpinDexer()){
-             isTrappedCondition = true;
-             return;
-         }
+//         if(releaseTrappedBallInSpinDexer()){
+//             isTrappedCondition = true;
+//             return;
+//         }
 
          if (stallTimer.seconds()<MIN_WAIT){
              return;
@@ -238,6 +272,9 @@ package org.firstinspires.ftc.teamcode.biobuzz.controllers;
      }
 */
 
+     public double getPower(){
+         return intakeMotor.getPower();
+     }
      public void countStalls() {
          boolean isWindowExpired = pushTimer.seconds() > MAX_WINDOW_SECONDS;
          boolean isIntervalExpired = pushIntervalTimer.seconds() > MAX_INTERVAL_SECONDS;
@@ -297,8 +334,8 @@ package org.firstinspires.ftc.teamcode.biobuzz.controllers;
 //         telemetry.addData("speed=",speed);
      }
 
-     private void setSpeed(double velocity){
-         if(velocity==preSpeed){
+     public void setSpeed(double velocity){
+         if(velocity== preVelocity){
              return;
          }
 
@@ -306,7 +343,7 @@ package org.firstinspires.ftc.teamcode.biobuzz.controllers;
 //         telemetry.addData("velocity=",velocity);
          //telemetry.update();
 
-         preSpeed = velocity;
+         preVelocity = velocity;
 
          if(!isRunning) {
              isRunning = true;
