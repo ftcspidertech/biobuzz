@@ -28,12 +28,12 @@ public class PollenFlyWheelController {
                                     IntakeController inController, Telemetry tmetry){
         intakeController = inController;
 
-        flyWheel = hardwareMap.get(DcMotor.class, "pollenShooter");
+        flyWheel = hardwareMap.get(DcMotor.class, "flyWheelMotor");
         flyWheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         flyWheel.setDirection(DcMotor.Direction.FORWARD);
         flyWheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        kickerWheel = hardwareMap.get(DcMotor.class, "nectarShooter");
+        kickerWheel = hardwareMap.get(DcMotor.class, "kickerWheelMotor");
         kickerWheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         kickerWheel.setDirection(DcMotor.Direction.FORWARD);
         kickerWheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);

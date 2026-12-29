@@ -20,7 +20,7 @@ public class TeleRedPosition1 extends OpMode{
         teleRobotController = new TeleMecanumRobotController(hardwareMap,gamepad1,telemetry);
 
         spinDexerController = new SpinDexerController(hardwareMap, gamepad1, telemetry);
-        //spinDexerController.setIsVariablePower(true);
+        //spinDexerController.setIsVariableSpeed(true);
 
         intakeController = new IntakeController(hardwareMap, gamepad1, telemetry, spinDexerController);
         //intakeController.setIsVariableSpeed(true);

@@ -1,15 +1,13 @@
 package org.firstinspires.ftc.teamcode.biobuzz.tests;
 
 import com.arcrobotics.ftclib.geometry.Pose2d;
-import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.biobuzz.navigation.DrivetrainKinematics;
 import org.firstinspires.ftc.teamcode.biobuzz.navigation.MecanumRobotController;
 import org.firstinspires.ftc.teamcode.biobuzz.navigation.TeleMecanumRobotController;
@@ -22,12 +20,12 @@ public class TestBioBuzz extends OpMode{
      private double movePower = 0.075;
      private boolean testComplete = false;
 
-//     DcMotor intakeMotor = null;
+     private DcMotor intakeMotor = null;
      private TeleMecanumRobotController teleRobot = null;
      private DrivetrainKinematics kinematics = null;
      private Pose2d robotPose = null;
-     DcMotor pollenShooter = null;
-     DcMotor nectarShooter = null;
+     private DcMotor flyWheel = null;
+     private DcMotor kickerWheel = null;
 
     @Override
     public void init() {
@@ -41,17 +39,17 @@ public class TestBioBuzz extends OpMode{
 //         kinematics = new DrivetrainKinematics(robotController.frontLeftMotor, robotController.frontRightMotor,
 //                 robotController.backLeftMotor, robotController.backRightMotor, robotController.imu, DistanceUnit.INCH);
 
-         pollenShooter = hardwareMap.get(DcMotor.class, "pollenShooter");
+         flyWheel = hardwareMap.get(DcMotor.class, "flyWheelMotor");
          // Set direction
          DcMotor.Direction reverseDirection = DcMotorSimple.Direction.REVERSE;
          DcMotor.Direction forwardDirection = DcMotorSimple.Direction.FORWARD;
-//         pollenShooter.setDirection(forwardDirection);
-         pollenShooter.setDirection(DcMotorSimple.Direction.REVERSE);
+//         flyWheel.setDirection(forwardDirection);
+         flyWheel.setDirection(DcMotorSimple.Direction.FORWARD);
 
-         nectarShooter = hardwareMap.get(DcMotor.class, "nectarShooter");
+         kickerWheel = hardwareMap.get(DcMotor.class, "kickerWheelMotor");
          // Set direction
-         nectarShooter.setDirection(DcMotorSimple.Direction.FORWARD);
-//         nectarShooter.setDirection(reverseDirection);
+         kickerWheel.setDirection(DcMotorSimple.Direction.FORWARD);
+//         kickerWheel.setDirection(reverseDirection);
 
 
 //
@@ -60,16 +58,24 @@ public class TestBioBuzz extends OpMode{
 //
          // Stop mode break settings.
          DcMotor.ZeroPowerBehavior stopMode = DcMotor.ZeroPowerBehavior.BRAKE;
-         pollenShooter.setZeroPowerBehavior(stopMode);
-         nectarShooter.setZeroPowerBehavior(stopMode);
+         flyWheel.setZeroPowerBehavior(stopMode);
+         kickerWheel.setZeroPowerBehavior(stopMode);
+
+         intakeMotor = hardwareMap.get(DcMotor.class, "intakeMotor");
+         intakeMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+
 
      }
      @Override
      public void loop() {
          telemetry.addData("Running ", "test loop");
-         pollenShooter.setPower(1.0);
-         nectarShooter.setPower(1.0);
-//         testLoop();
+//         flyWheel.setPower(1.0);
+         intakeMotor.setPower(1.0);
+         ((DcMotorEx) flyWheel).setVelocity(2800);
+         ((DcMotorEx) kickerWheel).setVelocity(-2800);
+
+
+         //         testLoop();
 /*
          teleRobot.run();
 
@@ -87,9 +93,9 @@ public class TestBioBuzz extends OpMode{
      public void stop() {
 //         robotController.stop();
          //teleRobot.stop();
-//         intakeMotor.setPower(0);
-         pollenShooter.setPower(0.0);
-         nectarShooter.setPower(0.0);
+         intakeMotor.setPower(0);
+         flyWheel.setPower(0.0);
+         kickerWheel.setPower(0.0);
      }
      
      private void wait(int ms){
