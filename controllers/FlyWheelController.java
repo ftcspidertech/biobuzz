@@ -18,7 +18,7 @@ public class FlyWheelController {
     private static final double FLYWHEEL_MAX_VELOCITY = 1400;
     private static final double MAX_VELOCITY = 2800; // (6000 RPM/60 SEC)*28 TICKS/REV
     private static final double FLYWHEEL_MIN_VELOCITY = 700;
-    private static final double FLYWHEEL_DEFAULT_VELOCITY = 1400;
+    private static final double FLYWHEEL_DEFAULT_VELOCITY = 1250;
     private double velocity, preVelocity=0, lastNonZeroVelocity;
     public boolean flyWheelStarted = false;
     public boolean kickerWheelStarted = false;
@@ -28,8 +28,8 @@ public class FlyWheelController {
     private ElapsedTime mixedModeTimer;
     public boolean FlyWheelStarted = true;
     private CRServo rampExitDoor = null;
-     private double rampExitDoorClosePower = 0.15;
-     private double rampExitDoorOpenPower = -0.5;
+     private double rampExitDoorClosePower = 0.21;
+     private double rampExitDoorOpenPower = 0.1;
 
     public FlyWheelController(HardwareMap hardwareMap, Gamepad pad,
                               IntakeControllerWithRamp inController, Telemetry tmetry){
@@ -147,16 +147,17 @@ public class FlyWheelController {
 
         // Start fly wheel before starting the kicker wheel.
         if(vel>0){
-            if(!flyWheelStarted) {
-                flyWheelStarted = true;
-                runFlyWheel();
-                waitms(750);
-            }
-        }
+//            if(!flyWheelStarted) {
+//                flyWheelStarted = true;
+//                runFlyWheel();
+//                waitms(750);
+//            }
 
-        if(vel>0){
-//            intakeController.collectionMode = false;
-//            intakeController.run();
+            // Turn off intake motor
+            intakeController.collectionMode = false;
+            intakeController.run();
+            waitms(250);
+
             openDoor();
         }
 
@@ -164,10 +165,6 @@ public class FlyWheelController {
 
         if(vel==0){
             closeDoor();
-//            if(intakeController.shootingMode) {
-//                intakeController.shootingMode = false;
-//                intakeController.run();
-//            }
         }
 
         // Start intake wheels after starting the kicker wheel.
@@ -176,32 +173,18 @@ public class FlyWheelController {
                 intakeController.collectionMode = true;
                 intakeController.run();
             }
-//            if(!intakeController.shootingMode) {
-//                intakeController.shootingMode = true;
-//                intakeController.run();
-//            }
+
             // First push from the intake motor
-            waitms(250);
+            waitms(250); //250
+            closeDoor();
 
             // Turn off intake motor
             intakeController.collectionMode = false;
             intakeController.run();
-            waitms(500);
 
-            // Second push from the intake motor
-            intakeController.collectionMode = true;
-            intakeController.run();
+            // Allow fly wheel to shoot the ball.
             waitms(250);
 
-            // Turn off intake motor
-            intakeController.collectionMode = false;
-            intakeController.run();
-            waitms(500);
-
-            // Third push from the intake motor
-            intakeController.collectionMode = true;
-            intakeController.run();
-            waitms(250);
         }
 
         // Wait and turn off shooter.
@@ -223,7 +206,7 @@ public class FlyWheelController {
         if(vel==0){
             kickerWheel.setPower(vel);
             kickerWheelStarted = false;
-            flyWheelStarted = false;
+//            flyWheelStarted = false;
         }else{
             ((DcMotorEx) kickerWheel).setVelocity(vel);
             kickerWheelStarted = true;

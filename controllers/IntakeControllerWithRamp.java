@@ -21,7 +21,7 @@ public class IntakeControllerWithRamp {
     private final double MIN_WAIT = 0.5; // seconds
     private boolean isVariableSpeed = false;
     private double speed;
-    private static final double DEFAULT_SPEED = 1250;
+    private static final double DEFAULT_SPEED = 1150;
     private final double MAX_VELOCITY = 2800;
     private final double MIN_VELOCITY = 25; // 250 ticks
     private double preVelocity = 0;
